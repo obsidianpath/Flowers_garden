@@ -7,20 +7,30 @@
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;min-height:100%;background:#000;overflow:hidden}
-body{position:fixed;inset:0;overscroll-behavior:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-canvas{position:fixed;inset:0;width:100%;height:100%;height:100dvh;display:block;touch-action:manipulation}
-.message{position:fixed;z-index:2;top:max(5.5vh,calc(env(safe-area-inset-top) + 18px));left:50%;width:min(90vw,620px);transform:translateX(-50%);padding:0 12px;color:#f8e9ee;font-family:Georgia,"Times New Roman",serif;font-size:clamp(17px,4.4vw,24px);font-weight:400;line-height:1.62;letter-spacing:.035em;text-align:center;text-wrap:balance;text-shadow:0 1px 18px rgba(255,190,210,.22);opacity:0;animation:messageAppear 3.4s cubic-bezier(.2,.7,.2,1) 1.1s forwards;pointer-events:none}
-.message:after{content:"";display:block;width:34px;height:1px;margin:17px auto 10px;background:linear-gradient(90deg,transparent,rgba(239,194,207,.8),transparent);opacity:0;animation:ornamentAppear 2s ease 3.5s forwards}
-.message .hint{display:block;color:rgba(222,190,201,.78);font-size:clamp(10px,2.8vw,12px);font-family:Arial,sans-serif;font-weight:300;letter-spacing:.19em;text-transform:lowercase;opacity:0;animation:hintAppear 2.4s ease 3.8s forwards;text-shadow:0 0 12px rgba(255,190,210,.18)}
-@keyframes messageAppear{0%{opacity:0;transform:translate(-50%,-13px);filter:blur(7px);letter-spacing:.09em}100%{opacity:1;transform:translate(-50%,0);filter:blur(0);letter-spacing:.035em}}
-@keyframes ornamentAppear{to{opacity:1}}
-@keyframes hintAppear{0%{opacity:0;transform:translateY(5px);filter:blur(3px)}100%{opacity:1;transform:translateY(0);filter:blur(0)}}
-@media(max-height:520px){.message{top:max(12px,env(safe-area-inset-top));font-size:clamp(14px,3vw,18px)}.message:after{margin:8px auto 6px}}
-@media(prefers-reduced-motion:reduce){.message,.message:after,.message .hint{animation-duration:.01ms;animation-delay:0s;opacity:1}}
+body{position:fixed;inset:0;overscroll-behavior:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;height:100dvh;display:block;touch-action:none}
+.message{position:fixed;z-index:2;top:max(6vh,calc(env(safe-area-inset-top) + 22px));left:50%;width:min(92vw,650px);padding:0 14px;transform:translateX(-50%);color:#f8e9ee;font-family:Georgia,"Times New Roman",serif;font-size:clamp(18px,4.7vw,25px);font-weight:400;line-height:1.55;letter-spacing:.025em;text-align:center;text-wrap:balance;text-shadow:0 2px 20px rgba(255,190,210,.25);pointer-events:none}
+.message .line{display:block;opacity:0;filter:blur(8px);transform:translateY(12px)}
+.message .line2{animation-delay:.9s}
+.message .hint{animation-delay:2.15s}
+.message:after{animation-delay:2.55s}
+.message.visible .line{animation:softReveal 2.8s cubic-bezier(.2,.7,.2,1) both}
+.message.visible .hint{animation:hintReveal 2.2s ease both}
+.message.visible:after{animation:lineReveal 1.8s ease both}
+@keyframes softReveal{0%{opacity:0;filter:blur(9px);transform:translateY(13px)}65%{opacity:.82;filter:blur(1.5px);transform:translateY(1px)}100%{opacity:1;filter:blur(0);transform:translateY(0)}}
+@keyframes hintReveal{0%{opacity:0;filter:blur(5px);transform:translateY(7px)}100%{opacity:1;filter:blur(0);transform:translateY(0)}}
+@keyframes lineReveal{0%{opacity:0;transform:scaleX(.45)}100%{opacity:1;transform:scaleX(1)}}
+.message .line2{margin-top:2px;font-style:italic}
+.message .hint{display:block;margin-top:12px;color:rgba(222,190,201,.82);font:300 10px/1.5 Arial,sans-serif;letter-spacing:.22em;text-transform:lowercase;opacity:0;filter:blur(4px);transform:translateY(7px)}
+.message:after{content:"";display:block;width:38px;height:1px;margin:17px auto 0;background:linear-gradient(90deg,transparent,rgba(239,194,207,.85),transparent);opacity:0;transform:scaleX(.45);transform-origin:center}
+
+@media(max-width:600px){.message{top:max(6.5vh,calc(env(safe-area-inset-top) + 24px));width:94vw;padding:0 10px;font-size:clamp(18px,4.9vw,22px);line-height:1.58}.message .hint{font-size:10px;letter-spacing:.2em;margin-top:13px}.message:after{margin-top:15px}}
+@media(max-height:600px){.message{top:max(12px,env(safe-area-inset-top));font-size:clamp(15px,3vw,19px)}.message .hint{margin-top:7px}.message:after{margin-top:8px}}
+@media(prefers-reduced-motion:reduce){.message.visible .line,.message.visible .hint,.message.visible:after{animation-duration:.5s}}
 </style>
 </head>
 <body>
-<div class="message">Этот цветок будет цвести,<br>пока во мне живы чувства к тебе.<span class="hint">коснись экрана — он отзовётся</span></div>
+<div class="message" id="message"><span class="line line1">Этот цветок будет цвести,</span><span class="line line2">пока во мне живы чувства к тебе.</span><span class="hint">коснись экрана — он отзовётся</span></div>
 <canvas id="gl"></canvas>
 <script>
 
@@ -268,7 +278,7 @@ buildScene();
 
 const VS = `
 attribute vec3 aPos, aCol, aVec; attribute vec2 aSF;
-uniform mat3 uR; uniform float uT, uF, uAsp, uPs, uAlpha, uBias, uHair, uTap;
+uniform mat3 uR; uniform float uT, uF, uAsp, uPs, uAlpha, uBias, uHair, uTap, uYOffset;
 varying vec4 vC;
 vec3 flow(vec3 p, float t){
   return vec3(
@@ -288,7 +298,7 @@ void main(){
   p += uTap * 0.04 * flow(p*2.0 + 7.0, uT*3.0);
   vec3 q = uR * p;
   float w = 6.0 - q.z;
-  gl_Position = vec4(q.x*uF/uAsp, (q.y + 0.22)*uF - 0.2*w, (-q.z*0.15 - uBias)*w, w);
+  gl_Position = vec4(q.x*uF/uAsp, (q.y + 0.22)*uF + uYOffset*w, (-q.z*0.15 - uBias)*w, w);
   gl_PointSize = uPs * 6.0 / w;
   vC = vec4(aCol, uAlpha * (1.0 - 0.45*tip));
 }`;
@@ -298,7 +308,7 @@ const prog = gl.createProgram();
 gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
 gl.linkProgram(prog); gl.useProgram(prog);
 const loc = {}; for (const n of ['aPos', 'aCol', 'aVec', 'aSF']) loc[n] = gl.getAttribLocation(prog, n);
-const U = {}; for (const n of ['uR', 'uT', 'uF', 'uAsp', 'uPs', 'uAlpha', 'uBias', 'uHair', 'uTap']) U[n] = gl.getUniformLocation(prog, n);
+const U = {}; for (const n of ['uR', 'uT', 'uF', 'uAsp', 'uPs', 'uAlpha', 'uBias', 'uHair', 'uTap', 'uYOffset']) U[n] = gl.getUniformLocation(prog, n);
 
 function buf(arr) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); return { b, n: arr.length / 11 }; }
 const B = { pts: buf(PTS), hair: buf(HAIR), conn: buf(CONN) };
@@ -319,10 +329,42 @@ function resize() {
 addEventListener('resize', resize); resize();
 
 const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
-let paused = false, t = 0, last = performance.now(), tapPulse = 0, tapTarget = 0;
-addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mouse.tx = e.clientX / W * 2 - 1; mouse.ty = e.clientY / H * 2 - 1; } });
-addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') { mouse.tx = e.clientX / W * 2 - 1; mouse.ty = e.clientY / H * 2 - 1; } tapTarget = 1; if (navigator.vibrate) navigator.vibrate(18); }, { passive: true });
+let paused = false, t = 0, last = performance.now(), tapPulse = 0, tapTarget = 0, touchTracking = false;
+function setPointerTarget(e) {
+  mouse.tx = clamp(e.clientX / W * 2 - 1, -1, 1);
+  mouse.ty = clamp(e.clientY / H * 2 - 1, -1, 1);
+}
+addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse' || e.pointerType === 'pen') setPointerTarget(e);
+}, { passive: true });
+cv.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+    touchTracking = true;
+    setPointerTarget(e);
+    if (cv.setPointerCapture) cv.setPointerCapture(e.pointerId);
+  } else setPointerTarget(e);
+  tapTarget = 1;
+  if (navigator.vibrate) navigator.vibrate(18);
+}, { passive: true });
+cv.addEventListener('pointermove', e => {
+  if ((e.pointerType === 'touch' || e.pointerType === 'pen') && touchTracking) {
+    setPointerTarget(e);
+    e.preventDefault();
+  }
+}, { passive: false });
+function releaseTouch(e) {
+  if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+    touchTracking = false;
+    mouse.tx = 0;
+    mouse.ty = 0;
+  }
+}
+cv.addEventListener('pointerup', releaseTouch, { passive: true });
+cv.addEventListener('pointercancel', releaseTouch, { passive: true });
+cv.addEventListener('lostpointercapture', () => { touchTracking = false; }, { passive: true });
 addEventListener('keydown', e => { if (e.key === ' ') { paused = !paused; e.preventDefault(); } });
+const message = document.getElementById('message');
+requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => message.classList.add('visible'), 900)));
 
 function frameLoop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!paused) t += dt;
@@ -339,7 +381,10 @@ function frameLoop(now) {
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
   gl.uniformMatrix3fv(U.uR, false, R);
   gl.uniform1f(U.uT, t); gl.uniform1f(U.uAsp, asp);
-  gl.uniform1f(U.uF, Math.min(6 / 2.0, 6 * asp / 1.8) * 0.779);
+  const mobileView = W <= 600;
+  const phoneScale = mobileView ? Math.min(1.38, Math.max(1, Math.min(W / 374, H / 667))) : 1;
+  gl.uniform1f(U.uF, Math.min(6 / 2.0, 6 * asp / 1.8) * (mobileView ? 1.15 * phoneScale : 0.779));
+  gl.uniform1f(U.uYOffset, mobileView ? (-0.28 - (phoneScale - 1) * 0.82) : -0.2);
   gl.uniform1f(U.uPs, Math.max(1.6, Math.min(cv.height, cv.width * 1.2) / 900 * 2.5));
   gl.uniform1f(U.uHair, 1.0 + 0.45 * Math.sin(t * 0.55) + tapPulse * 1.5);
   gl.uniform1f(U.uTap, tapPulse);
